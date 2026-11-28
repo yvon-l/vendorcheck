@@ -95,3 +95,46 @@ test("this site's own security.txt is valid and not about to expire", () => {
   assert.equal(r.verdict, "good");
   assert.ok(!r.findings.some((f) => f.title === "Expires soon"));
 });
+
+test("real-site patterns: product pages, blog posts and CCPA disclosures aren't policy pages", () => {
+  const c = (href, text = "") => categoriesOf({ href, text });
+  assert.deepEqual(c("https://slack.com/solutions/security", "Security"), []);
+  assert.deepEqual(c("https://www.vanta.com/products/automated-compliance", "Compliance"), []);
+  assert.deepEqual(c("https://slack.com/blog/news/slack-updates-data-processing-addendum", "Slack updates Data Processing Addendum (DPA)"), []);
+  assert.deepEqual(c("https://slack.com/trust/compliance/ccpa-metric-disclosure", "CCPA Metric Disclosure"), []);
+  assert.deepEqual(c("https://acme.com/compliance", "Compliance"), [], "a bare Compliance link is usually a product");
+  assert.deepEqual(c("https://slack.com/trust", "Trust Center"), ["trust"]);
+  assert.deepEqual(c("https://acme.com/security/vulnerability-disclosure", "Vulnerability disclosure"), ["vdp"]);
+});
+
+test("real-site patterns: certifications in a product menu or a guide aren't claims; a sentence that says so is", () => {
+  const menu = certsIn("Everett Berry GTM Engineering SOC 2 ISO 27001 GDPR HIPAA HITRUST. Get the guide to Cyber Essentials certification.");
+  assert.ok(menu.every((c) => !c.claim), JSON.stringify(menu));
+  const claim = certsIn("Slack adheres to multiple compliance certifications, including SOC 2, SOC 3, ISO/IEC 27001 and more.");
+  assert.ok(claim.find((c) => c.id === "soc2").claim);
+});
+
+test("real-site patterns: tracking codes are stripped from links", () => {
+  const [l] = linksOf('<a href="https://status.acme.com/?_gl=1*abc&utm_source=x&page=2">Status</a>', "https://acme.com/");
+  assert.equal(l.href, "https://status.acme.com/?page=2");
+});
+
+test("real-site patterns: an expired security.txt isn't counted as a way to report problems", async () => {
+  const f = fakeFetch();
+  const expired = async (url, init) => url.endsWith("/.well-known/security.txt") && url.includes("tinyapp.com")
+    ? new Response("Contact: mailto:a@tinyapp.com\nExpires: 2020-01-01T00:00:00Z\n", { status: 200, headers: { "content-type": "text/plain" } })
+    : f(url, init);
+  const r = report(await scanVendor("tinyapp.com", { fetch: expired }));
+  assert.equal(r.securitytxt.label, "Out of date");
+  assert.equal(r.items.vdp.status, "missing");
+});
+
+test("real-site patterns: a trust platform's own site isn't 'hosted on' itself", () => {
+  const r = report({ domain: "vanta.com", sites: ["vanta.com"], fetched: 2, pages: [
+    { via: "home", requested: "https://vanta.com/", url: "https://www.vanta.com/", status: 200, title: "Vanta", text: "Hi", links: [{ href: "https://trust.vanta.com/", text: "Trust", categories: ["trust"], platform: "Vanta" }] },
+    { via: "link", for: "trust", requested: "https://trust.vanta.com/", url: "https://trust.vanta.com/", status: 200, title: "Vanta Trust Center", text: "SOC 2 Type II", links: [] },
+  ] });
+  assert.equal(r.items.trust.status, "found");
+  assert.equal(r.items.trust.platform, null);
+  assert.equal(r.certs[0].name, "SOC 2");
+});

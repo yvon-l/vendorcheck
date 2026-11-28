@@ -2,6 +2,7 @@
 // its visible text. No DOM, so the same code runs in the Cloudflare function
 // and in the tests. Nothing here is ever put into the page as HTML.
 
+const TRACKING = /^(utm_[a-z]+|_gl|gclid|fbclid|msclkid|mc_cid|mc_eid|_hsenc|_hsmi|hsCtaTracking|mkt_tok|_ga|ref_src)$/i;
 const ENTITIES = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", "#39": "'" };
 
 export function decode(s) {
@@ -49,6 +50,8 @@ export function linksOf(html, base, max = 400) {
     try { url = new URL(raw, base); } catch { continue; }
     if (url.protocol !== "https:" && url.protocol !== "http:") continue;
     url.hash = "";
+    // Tracking codes say nothing about the page and make links long and unique.
+    for (const k of [...url.searchParams.keys()]) if (TRACKING.test(k)) url.searchParams.delete(k);
     const label = squash(decode(m[2].replace(/<[^>]+>/g, " "))) || squash(decode((/\b(?:aria-label|title)\s*=\s*"([^"]*)"/i.exec(attrs) || [])[1] || ""));
     const key = url.href + "|" + label;
     if (seen.has(key)) continue;
