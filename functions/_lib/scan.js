@@ -76,7 +76,7 @@ export async function scanVendor(domain, { fetch: doFetch = fetch, totalMs = TOT
   const pages = first.map((p) => summarise(p, sites));
   const homeSum = pages.find((p) => p.via === "home");
   // A site that turns the first request away will turn the rest away too.
-  if (!home || home.error || [401, 403, 429, 503].includes(home.status)) {
+  if (!home || home.error || home.status >= 400) {
     return { ok: true, domain, sites, pages, fetched: MAX_PAGES - budget };
   }
 

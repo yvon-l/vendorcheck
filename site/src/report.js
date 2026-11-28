@@ -10,7 +10,7 @@ const CHALLENGE = /just a moment|attention required|verify you are (a )?human|ac
 function blocked(page) {
   if (!page) return true;
   if (page.error) return true;
-  if ([401, 403, 429, 503].includes(page.status)) return true;
+  if (page.status >= 400) return true;
   return page.status === 200 && CHALLENGE.test(`${page.title || ""} ${(page.text || "").slice(0, 400)}`);
 }
 
