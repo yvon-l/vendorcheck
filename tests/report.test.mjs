@@ -77,18 +77,39 @@ test("a site that answers every address with its home page has nothing", async (
   assert.ok(Object.values(r.items).every((i) => i.status === "missing"));
 });
 
-test("a site behind bot protection is reported as unreadable, after three requests", async () => {
+test("a site behind bot protection is reported as unreadable, and nothing more is asked of it", async () => {
   const asked = [];
   const r = report(await scanVendor("walled.com", { fetch: fakeFetch(asked) }));
   assert.equal(r.label, "Couldn't read this site");
-  assert.equal(asked.length, 3);
+  assert.match(r.line, /turned an automated reader away/);
+  // The home page, two security.txt paths, www, then only other hosts.
+  const onSite = asked.filter((a) => new URL(a.url).hostname === "walled.com").map((a) => new URL(a.url).pathname);
+  assert.deepEqual(onSite.sort(), ["/", "/.well-known/security.txt", "/security.txt"]);
+  assert.ok(asked.length <= 8, `${asked.length} requests`);
+  assert.ok(r.byHand.includes("https://walled.com/privacy") && r.byHand.includes("https://status.walled.com/"));
+  assert.match(reportText(r), /check by hand/);
+});
+
+test("a site that only answers on www is read there", async () => {
+  const r = report(await scanVendor("noapex.com", { fetch: fakeFetch() }));
+  assert.notEqual(r.verdict, "blocked");
+  assert.equal(r.items.privacy.status, "found");
+  assert.equal(r.items.privacy.evidence[0].href, "https://www.noapex.com/legal/privacy");
+  assert.deepEqual(r.byHand, []);
+});
+
+test("a site that never answers still shows a status page hosted elsewhere", async () => {
+  const r = report(await scanVendor("silent.com", { fetch: fakeFetch() }));
+  assert.equal(r.verdict, "blocked");
+  assert.match(r.line, /didn't answer/);
+  assert.equal(r.items.status.status, "found");
 });
 
 test("a site whose home page answers with an error is unreadable, not empty", async () => {
   const asked = [];
   const r = report(await scanVendor("internalname.com", { fetch: fakeFetch(asked) }));
   assert.equal(r.label, "Couldn't read this site");
-  assert.equal(asked.length, 3);
+  assert.equal(asked.filter((a) => new URL(a.url).hostname === "internalname.com").length, 3);
 });
 
 test("a hostile site: script in titles and text stays text, private and http links aren't followed", async () => {

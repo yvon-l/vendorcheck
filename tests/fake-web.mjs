@@ -27,6 +27,13 @@ export const SITES = {
   // A name Cloudflare won't fetch (it points at a private address): every answer is a 530.
   "https://internalname.com/": { status: 530, type: HTML, body: page("error code: 1016", "<p>Origin DNS error</p>") },
 
+  // A site that only answers on www.
+  "https://www.noapex.com/": { status: 200, type: HTML, body: page("NoApex", `<a href="/legal/privacy">Privacy Policy</a>`) },
+  "https://www.noapex.com/legal/privacy": { status: 200, type: HTML, body: page("Privacy Policy", "<p>Last updated: May 1, 2026</p>") },
+
+  // A site that never answers, but whose status page is hosted elsewhere.
+  "https://status.silent.com/": { status: 200, type: HTML, body: page("Silent Status", "<p>All systems operational</p>") },
+
   // A hostile site.
   "https://evilvendor.com/": { status: 200, type: HTML, body: page("<script>window.__pwned=1</script>Evil", `<a href="/privacy">Privacy <img src=x onerror="window.__pwned=1"></a><a href="https://127.0.0.1/security">Security</a><a href="http://evilvendor.com/trust">Trust</a><p>SOC 2 <img src=x onerror="window.__pwned=1"> &lt;script&gt;window.__pwned=1&lt;/script&gt;</p>`) },
   "https://evilvendor.com/privacy": { status: 302, location: "https://169.254.169.254/latest/meta-data/" },
@@ -38,6 +45,8 @@ export function fakeFetch(asked = []) {
     let s = SITES[url];
     // tinyapp answers everything with its home page.
     if (!s && url.startsWith("https://tinyapp.com/") && !url.includes("security.txt")) s = SITES["https://tinyapp.com/"];
+    // A name that never answers.
+    if (s?.down || (!s && /^https:\/\/(www\.)?(silent|noapex)\.com\//.test(url) && !SITES[url])) throw new TypeError("network connection lost");
     if (!s) return new Response("<h1>Not found</h1>", { status: 404, headers: { "content-type": HTML } });
     const headers = new Headers();
     if (s.type) headers.set("content-type", s.type);

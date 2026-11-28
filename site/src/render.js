@@ -65,7 +65,7 @@ function checklist(r) {
     );
   });
   const st = r.securitytxt;
-  const stTone = st.verdict === "good" ? ["s-good", "OK"] : st.verdict === "missing" ? ["s-missing", "Not found"] : ["s-work", "Has problems"];
+  const stTone = st.verdict === "good" ? ["s-good", "OK"] : st.verdict === "missing" ? ["s-missing", "Not found"] : st.verdict === "unreachable" ? ["s-info", "Unknown"] : ["s-work", "Has problems"];
   rows.push(el("tr", {},
     el("td", {}, el("strong", { text: "security.txt" }), el("span", { class: "kind", text: "A standard file that says how to report a security problem." })),
     el("td", {}, el("span", { class: `chip ${stTone[0]}`, text: stTone[1] })),
@@ -107,6 +107,14 @@ function moreSection(r) {
   );
 }
 
+function byHandSection(r) {
+  return el("section", { class: "block", "aria-labelledby": "byhand-h" },
+    el("h2", { id: "byhand-h", class: "block-h", text: "Look for yourself" }),
+    el("p", { class: "block-lede", text: "These are the usual addresses. Some won't exist on this site. Your browser gets in where this reader can't." }),
+    el("ul", { class: "more" }, ...r.byHand.map((href) => el("li", {}, outLink(href, href.replace(/^https:\/\//, ""))))),
+  );
+}
+
 export function renderReport(container, r) {
   container.replaceChildren();
   const link = `${location.origin}${location.pathname}?d=${encodeURIComponent(r.domain)}`;
@@ -116,6 +124,11 @@ export function renderReport(container, r) {
   copyLink.addEventListener("click", () => copyText(link, copyLink));
   container.append(verdictCard(r));
   if (r.verdict !== "blocked") container.append(checklist(r), certsSection(r));
+  else {
+    // Anything that could be read elsewhere (a status page, a hosted trust center) still counts.
+    if (Object.values(r.items).some((i) => i.status !== "missing")) container.append(checklist(r));
+    container.append(byHandSection(r));
+  }
   container.append(moreSection(r), el("div", { class: "actions" }, copyRep, copyLink));
 }
 

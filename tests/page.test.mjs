@@ -63,6 +63,12 @@ test("nothing public, and a site behind bot protection", async () => {
   assert.equal(await checkDomain(page, "tinyapp.com"), "Not much in public");
   assert.equal(await checkDomain(page, "walled.com"), "Couldn't read this site");
   assert.equal(await page.locator("#list-h").count(), 0, "no checklist for a site that couldn't be read");
+  const byHand = page.locator("section[aria-labelledby=byhand-h] a");
+  assert.ok(await byHand.count() >= 8, "the usual addresses, to open by hand");
+  for (const a of await byHand.all()) {
+    assert.match(await a.getAttribute("href"), /^https:\/\/([a-z]+\.)?walled\.com\//);
+    assert.equal(await a.getAttribute("rel"), "noopener noreferrer nofollow");
+  }
   await ctx.close();
 });
 

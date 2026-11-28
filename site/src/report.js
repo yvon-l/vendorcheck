@@ -1,6 +1,6 @@
 // Turns what the scan read into a first-pass vendor review, in plain words.
 // It reports what the vendor publishes. It can't tell whether any of it is true.
-import { CATEGORIES, RULES, categoriesOf, certsIn, updatedIn, sameSite, platformFor, NOT_POLICY } from "./classify.js";
+import { CATEGORIES, RULES, siteOf, categoriesOf, certsIn, updatedIn, sameSite, platformFor, NOT_POLICY } from "./classify.js";
 
 const sameSiteAny = (href, sites) => sites.some((s) => sameSite(href, s));
 import { check as checkSecurityTxt } from "./securitytxt.js";
@@ -91,9 +91,12 @@ export function report(scan) {
   const core = ["trust", "privacy", "subprocessors", "dpa", "vdp"];
   const score = core.filter((c) => items[c].status !== "missing").length;
   let verdict, label, line;
-  if (homeBlocked && readable.length <= 1) {
+  if (homeBlocked) {
     verdict = "blocked"; label = "Couldn't read this site";
-    line = "The site didn't let an automated reader in, or didn't answer. That's common with bot protection. Check it by hand, or ask the vendor.";
+    const noAnswer = !home || ["timeout", "unreachable"].includes(home.error);
+    line = noAnswer
+      ? "The site didn't answer this reader. Some sites only answer a browser, or don't answer requests from cloud services. Open the usual addresses below yourself, or ask the vendor."
+      : "The site turned an automated reader away. That's common with bot protection, and it's the vendor's choice. Open the usual addresses below yourself, or ask the vendor.";
   } else if (score >= 5) {
     verdict = "good"; label = "Plenty in public";
     line = "The vendor publishes what a first review usually looks for. Next, ask for the reports themselves.";
@@ -105,13 +108,22 @@ export function report(scan) {
     line = "Little of what a review looks for is on the website. That doesn't mean it doesn't exist, but you'll need to ask for it.";
   }
 
-  return { domain: scan.domain, verdict, label, line, items, certs, securitytxt: st, homeBlocked, readCount: readable.length, fetched: scan.fetched };
+  // Where a person would look, for when the site won't let this reader in.
+  const site = siteOf(scan.domain);
+  const byHand = homeBlocked ? [
+    `https://${scan.domain}/`, `https://${scan.domain}/trust`, `https://${scan.domain}/security`,
+    `https://${scan.domain}/privacy`, `https://${scan.domain}/legal`, `https://${scan.domain}/subprocessors`,
+    `https://${scan.domain}/dpa`, `https://${scan.domain}/.well-known/security.txt`, `https://status.${site}/`,
+  ] : [];
+
+  return { domain: scan.domain, byHand, verdict, label, line, items, certs, securitytxt: st, homeBlocked, readCount: readable.length, fetched: scan.fetched };
 }
 
 // Plain text for a ticket or a review doc.
 export function reportText(r) {
   const word = { found: "Found", linked: "Linked, not read", missing: "Not found" };
   const lines = [`vendorcheck: ${r.domain}`, `${r.label}. ${r.line}`, ""];
+  if (r.byHand?.length) lines.push("Usual addresses to check by hand:", ...r.byHand.map((h) => `  ${h}`), "");
   for (const it of Object.values(r.items)) {
     lines.push(`${it.label}: ${word[it.status]}${it.platform ? ` (${it.platform})` : ""}${it.updated ? `, updated ${it.updated}` : ""}`);
     for (const e of it.evidence) lines.push(`  ${e.href}`);
