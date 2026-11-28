@@ -107,6 +107,14 @@ function moreSection(r) {
   );
 }
 
+function byHandSection(r) {
+  return el("section", { class: "block", "aria-labelledby": "byhand-h" },
+    el("h2", { id: "byhand-h", class: "block-h", text: "Look for yourself" }),
+    el("p", { class: "block-lede", text: "These are the usual addresses. Some won't exist on this site. Your browser gets in where this reader can't." }),
+    el("ul", { class: "more" }, ...r.byHand.map((href) => el("li", {}, outLink(href, href.replace(/^https:\/\//, ""))))),
+  );
+}
+
 export function renderReport(container, r) {
   container.replaceChildren();
   const link = `${location.origin}${location.pathname}?d=${encodeURIComponent(r.domain)}`;
@@ -116,6 +124,11 @@ export function renderReport(container, r) {
   copyLink.addEventListener("click", () => copyText(link, copyLink));
   container.append(verdictCard(r));
   if (r.verdict !== "blocked") container.append(checklist(r), certsSection(r));
+  else {
+    // Anything that could be read elsewhere (a status page, a hosted trust center) still counts.
+    if (Object.values(r.items).some((i) => i.status !== "missing")) container.append(checklist(r));
+    container.append(byHandSection(r));
+  }
   container.append(moreSection(r), el("div", { class: "actions" }, copyRep, copyLink));
 }
 

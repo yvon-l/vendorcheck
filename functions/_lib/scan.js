@@ -55,7 +55,7 @@ export async function scanVendor(domain, { fetch: doFetch = fetch, totalMs = TOT
   if (!isCheckable(domain)) return { ok: false, error: "bad-domain" };
   const deadline = Date.now() + totalMs;
   const deps = { fetch: doFetch, deadline };
-  const base = `https://${domain}/`;
+  let base = `https://${domain}/`;
   const seen = new Set();
   let budget = MAX_PAGES;
   const job = (url, via, cat) => {
@@ -70,13 +70,30 @@ export async function scanVendor(domain, { fetch: doFetch = fetch, totalMs = TOT
 
   // Home page and security.txt first.
   const first = await runAll([job(base, "home"), job("/.well-known/security.txt", "securitytxt"), job("/security.txt", "securitytxt")].filter(Boolean), deps);
-  const home = first.find((p) => p.via === "home");
+  let home = first.find((p) => p.via === "home");
+  const failed = (p) => !p || p.error || p.status >= 400;
+  // Some sites only answer on www. (or only on the bare name), so try it once.
+  if (failed(home) && siteOf(domain) === domain) {
+    const j = job(`https://www.${domain}/`, "home");
+    const [www] = j ? await runAll([j], deps) : [];
+    if (!failed(www)) {
+      first.splice(first.indexOf(home), 1, www);
+      home = www;
+      base = `https://www.${domain}/`;
+    } else if (www) {
+      www.via = "home-www";
+      first.push(www);
+    }
+  }
   const sites = [siteOf(domain)];
   if (home?.url) { const s = siteOf(new URL(home.url).hostname); if (!sites.includes(s)) sites.push(s); }
   const pages = first.map((p) => summarise(p, sites));
   const homeSum = pages.find((p) => p.via === "home");
-  // A site that turns the first request away will turn the rest away too.
-  if (!home || home.error || home.status >= 400) {
+  // A site that turns the first request away will turn the rest of it away
+  // too, but its status page and trust center are often hosted elsewhere.
+  if (failed(home)) {
+    const elsewhere = ["trust", "status"].flatMap((cat) => GUESSES[cat].filter((g) => g.startsWith("https://")).map((g) => job(g, "guess", cat))).filter(Boolean);
+    if (elsewhere.length) pages.push(...(await runAll(elsewhere, deps)).map((p) => summarise(p, sites)));
     return { ok: true, domain, sites, pages, fetched: MAX_PAGES - budget };
   }
 
