@@ -1,6 +1,6 @@
 // Turns what the scan read into a first-pass vendor review, in plain words.
 // It reports what the vendor publishes. It can't tell whether any of it is true.
-import { CATEGORIES, categoriesOf, certsIn, updatedIn, sameSite } from "./classify.js";
+import { CATEGORIES, categoriesOf, certsIn, updatedIn, sameSite, platformFor, NOT_POLICY } from "./classify.js";
 
 const sameSiteAny = (href, sites) => sites.some((s) => sameSite(href, s));
 import { check as checkSecurityTxt } from "./securitytxt.js";
@@ -22,6 +22,8 @@ function isHomeAgain(page, home) {
 
 function confirms(page, cat) {
   if (page.status !== 200 || page.error) return false;
+  // Where it ended up counts, not where it started: /trust redirecting to a product page isn't a trust page.
+  try { if (!platformFor(page.url) && NOT_POLICY.test(new URL(page.url).pathname)) return false; } catch { return false; }
   if (page.via === "link") return true;
   // A guessed address has to look like the right kind of page.
   return categoriesOf({ href: page.url, text: page.title || "" }).includes(cat)
@@ -70,9 +72,12 @@ export function report(scan) {
     // On a trust, security or privacy page a bare list of badges is a claim.
     // Anywhere else (the home page, say) the sentence has to say so, so a
     // product menu or a guide doesn't count.
-    const policyPage = p.for === "trust" || p.for === "privacy" || p.for === "subprocessors";
+    const policyPage = (p.for === "trust" || p.for === "privacy" || p.for === "subprocessors") && confirms(p, p.for);
     for (const c of certsIn(p.text)) {
-      if (!policyPage && !c.claim) continue;
+      // Menus and footers repeat on every page. Text that's also on the home
+      // page is treated like the home page: it has to read as a claim.
+      const boilerplate = p !== home && home?.text && home.text.includes(c.core);
+      if ((!policyPage || boilerplate) && !c.claim) continue;
       const had = certs.find((x) => x.id === c.id);
       if (had) { if (!had.type && c.type) had.type = c.type; continue; }
       certs.push({ ...c, where: p.url });

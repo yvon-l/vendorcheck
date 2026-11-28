@@ -138,3 +138,15 @@ test("real-site patterns: a trust platform's own site isn't 'hosted on' itself",
   assert.equal(r.items.trust.platform, null);
   assert.equal(r.certs[0].name, "SOC 2");
 });
+
+test("real-site patterns: a menu repeated on every page isn't a claim, and a redirect to a product page isn't a trust page", () => {
+  const menu = "Products Frameworks SOC 2 ISO 27001 GDPR HIPAA HITRUST Custom frameworks All frameworks";
+  const r = report({ domain: "seller.com", sites: ["seller.com"], fetched: 3, pages: [
+    { via: "home", requested: "https://seller.com/", url: "https://seller.com/", status: 200, title: "Seller", text: `${menu} Welcome`, links: [] },
+    { via: "guess", for: "trust", requested: "https://seller.com/trust", url: "https://seller.com/products/trust-center", status: 200, title: "Trust Center software", text: `${menu} Buy our trust center`, links: [] },
+    { via: "link", for: "privacy", requested: "https://seller.com/legal/privacy", url: "https://seller.com/legal/privacy", status: 200, title: "Privacy Policy", text: `${menu} Privacy Policy. We are ISO 27701 certified.`, links: [] },
+  ] });
+  assert.equal(r.items.trust.status, "missing");
+  assert.equal(r.items.privacy.status, "found");
+  assert.deepEqual(r.certs.map((c) => c.name), ["ISO/IEC 27701"]);
+});
