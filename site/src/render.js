@@ -65,7 +65,7 @@ function checklist(r) {
     );
   });
   const st = r.securitytxt;
-  const stTone = st.verdict === "good" ? ["s-good", "OK"] : st.verdict === "missing" ? ["s-missing", "Not found"] : ["s-work", "Has problems"];
+  const stTone = st.verdict === "good" ? ["s-good", "OK"] : st.verdict === "missing" ? ["s-missing", "Not found"] : st.verdict === "unreachable" ? ["s-info", "Unknown"] : ["s-work", "Has problems"];
   rows.push(el("tr", {},
     el("td", {}, el("strong", { text: "security.txt" }), el("span", { class: "kind", text: "A standard file that says how to report a security problem." })),
     el("td", {}, el("span", { class: `chip ${stTone[0]}`, text: stTone[1] })),
