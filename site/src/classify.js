@@ -14,7 +14,7 @@ export const CATEGORIES = {
 // Link text or address patterns for each category. Text matches are checked
 // first; addresses catch icon links with no text.
 export const RULES = {
-  trust: { text: /\b(trust( center| centre| portal)?|security( center| centre| overview| practices| & compliance| and compliance)?)\b/i, path: /(^|\/)(trust|trust-center|trustcenter|security)(\/?$|\.html?$)/i },
+  trust: { text: /^\s*(trust|security)\s*$|\btrust (center|centre|portal)\b|\bsecurity (center|centre|overview|practices|& compliance|and compliance|at \w+)\b/i, path: /(^|\/)(trust|trust-center|trustcenter|security)(\/?$|\.html?$)/i },
   privacy: { text: /\bprivacy( policy| notice| statement)?\b/i, path: /(^|\/)(privacy|privacy-policy|privacy-notice|privacy-statement)(\/|$|\.html?$)/i },
   subprocessors: { text: /\bsub-?processors?\b/i, path: /sub-?processors?/i },
   dpa: { text: /\b(dpa|data processing (agreement|addendum|terms))\b/i, path: /(^|\/)(dpa|data-processing(-agreement|-addendum)?)(\/|$|\.html?$|\.pdf$)/i },
@@ -49,7 +49,9 @@ export function platformFor(url) {
   try { u = new URL(url); } catch { return null; }
   for (const p of PLATFORMS) {
     if (!p.host.test(u.hostname)) continue;
-    if (p.trustOnly && !/trust/i.test(u.hostname + u.pathname)) continue;
+    // Their own product pages (vanta.com/products/trust-center) aren't anyone's trust center.
+    if ((p.trustOnly || p.statusOnly) && NOT_POLICY.test(u.pathname)) continue;
+    if (p.trustOnly && !/trust/i.test(u.hostname) && !u.pathname.split("/").some((seg) => /^(trust|trust-center|trustcenter)$/i.test(seg))) continue;
     if (p.statusOnly && !/status/i.test(u.hostname + u.pathname)) continue;
     return p;
   }
