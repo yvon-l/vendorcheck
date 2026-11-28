@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { titleOf, textOf, linksOf, decode } from "../site/src/extract.js";
-import { categoriesOf, certsIn, updatedIn, siteOf, sameSite, platformFor } from "../site/src/classify.js";
+import { categoriesOf, certsIn, updatedIn, siteOf, sameSite, platformFor, NOT_POLICY } from "../site/src/classify.js";
 import { report, reportText } from "../site/src/report.js";
 import { scanVendor } from "../functions/_lib/scan.js";
 import { check as checkSecurityTxt } from "../site/src/securitytxt.js";
@@ -28,6 +28,15 @@ test("classify: categories from link text, address, subdomain and hosted platfor
   assert.deepEqual(c("https://hackerone.com/acme"), ["vdp"]);
   assert.deepEqual(c("https://acme.com/legal/dpa.pdf"), ["dpa"]);
   assert.equal(platformFor("https://trust.vanta.com/acme").name, "Vanta");
+  assert.equal(platformFor("https://app.vanta.com/acme/trust/x1y2").name, "Vanta");
+  for (const u of ["https://www.vanta.com/products/trust-center", "https://www.vanta.com/trust-management-platform", "https://drata.com/product/trust-center", "https://www.vanta.com/products/hitrust"]) {
+    assert.equal(platformFor(u), null, u);
+  }
+  assert.deepEqual(c("https://www.vanta.com/trust-management-platform", "Trust Management Platform"), [], "a product named with the word trust isn't a trust page");
+  assert.deepEqual(c("https://acme.com/x", "Trust Center"), ["trust"]);
+  assert.deepEqual(c("https://acme.com/x", "Security"), ["trust"]);
+  assert.deepEqual(c("https://acme.com/x", "Trusted by 5,000 teams"), []);
+  assert.deepEqual(c("https://www.vanta.com/collection/trust", "Trust"), [], "a content hub about trust isn't a trust page");
   assert.equal(siteOf("www.acme.co.uk"), "acme.co.uk");
   assert.equal(siteOf("app.eu.acme.com"), "acme.com");
   assert.ok(sameSite("https://status.acme.com/", "acme.com"));
@@ -52,6 +61,7 @@ test("a vendor that publishes plenty", async () => {
   for (const c of ["trust", "privacy", "subprocessors", "dpa", "status", "vdp"]) assert.equal(r.items[c].status, "found", c);
   assert.equal(r.items.trust.platform, "SafeBase");
   assert.equal(r.items.privacy.updated, "March 4, 2026");
+  assert.deepEqual(r.items.privacy.evidence.map((e) => new URL(e.href).pathname), ["/legal/privacy"], "a marketing page with the word in it isn't shown beside the policy");
   assert.deepEqual(r.certs.map((c) => c.name), ["SOC 2", "ISO/IEC 27001", "GDPR", "PCI DSS"]);
   assert.equal(r.certs[0].type, "Type II");
   assert.ok(!r.certs.some((c) => c.name === "SOC 3"), "text inside scripts isn't read");
