@@ -13,7 +13,7 @@ export const CATEGORIES = {
 
 // Link text or address patterns for each category. Text matches are checked
 // first; addresses catch icon links with no text.
-const RULES = {
+export const RULES = {
   trust: { text: /\b(trust( center| centre| portal)?|security( center| centre| overview| practices| & compliance| and compliance)?)\b/i, path: /(^|\/)(trust|trust-center|trustcenter|security)(\/?$|\.html?$)/i },
   privacy: { text: /\bprivacy( policy| notice| statement)?\b/i, path: /(^|\/)(privacy|privacy-policy|privacy-notice|privacy-statement)(\/|$|\.html?$)/i },
   subprocessors: { text: /\bsub-?processors?\b/i, path: /sub-?processors?/i },

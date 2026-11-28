@@ -52,6 +52,7 @@ test("a vendor that publishes plenty", async () => {
   for (const c of ["trust", "privacy", "subprocessors", "dpa", "status", "vdp"]) assert.equal(r.items[c].status, "found", c);
   assert.equal(r.items.trust.platform, "SafeBase");
   assert.equal(r.items.privacy.updated, "March 4, 2026");
+  assert.deepEqual(r.items.privacy.evidence.map((e) => new URL(e.href).pathname), ["/legal/privacy"], "a marketing page with the word in it isn't shown beside the policy");
   assert.deepEqual(r.certs.map((c) => c.name), ["SOC 2", "ISO/IEC 27001", "GDPR", "PCI DSS"]);
   assert.equal(r.certs[0].type, "Type II");
   assert.ok(!r.certs.some((c) => c.name === "SOC 3"), "text inside scripts isn't read");

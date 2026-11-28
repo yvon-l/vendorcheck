@@ -1,6 +1,6 @@
 // Turns what the scan read into a first-pass vendor review, in plain words.
 // It reports what the vendor publishes. It can't tell whether any of it is true.
-import { CATEGORIES, categoriesOf, certsIn, updatedIn, sameSite, platformFor, NOT_POLICY } from "./classify.js";
+import { CATEGORIES, RULES, categoriesOf, certsIn, updatedIn, sameSite, platformFor, NOT_POLICY } from "./classify.js";
 
 const sameSiteAny = (href, sites) => sites.some((s) => sameSite(href, s));
 import { check as checkSecurityTxt } from "./securitytxt.js";
@@ -47,8 +47,12 @@ export function report(scan) {
   const items = {};
   for (const cat of Object.keys(CATEGORIES)) {
     // A linked document (a DPA as a PDF, say) counts once it answered, even though it isn't read.
-    const read = [...readable.filter((p) => p.for === cat && confirms(p, cat)),
+    let read = [...readable.filter((p) => p.for === cat && confirms(p, cat)),
       ...pages.filter((p) => p.for === cat && p.via === "link" && p.status === 200 && typeof p.text !== "string")];
+    // When one of them sits at the usual address (/privacy), a page that only
+    // mentions the word (/privacy-focused-analytics) isn't shown beside it.
+    const atHome = (p) => { try { const u = new URL(p.url); return platformFor(p.url) || RULES[cat].path.test(u.pathname) || u.hostname.startsWith(`${cat}.`) || (cat === "trust" && u.hostname.startsWith("security.")); } catch { return false; } };
+    if (read.some(atHome)) read = read.filter(atHome);
     const links = [];
     for (const p of readable) for (const l of p.links || []) if (l.categories.includes(cat) && !links.some((x) => x.href === l.href)) links.push(l);
     const evidence = read.length ? read.map((p) => ({ href: p.url, text: p.title || p.url })) : links.slice(0, 3).map((l) => ({ href: l.href, text: l.text || l.href }));

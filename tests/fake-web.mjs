@@ -6,11 +6,12 @@ const future = new Date(Date.now() + 200 * 86400000).toISOString().replace(/\.\d
 export const SITES = {
   // A vendor that publishes plenty, some of it on hosted platforms.
   "https://acmecloud.com/": { status: 301, location: "https://www.acmecloud.com/" },
-  "https://www.acmecloud.com/": { status: 200, type: HTML, body: page("Acme Cloud", `<nav><a href="/pricing">Pricing</a> <a href="/security">Security</a> <a href="/legal/privacy">Privacy Policy</a> <a href="https://status.acmecloud.com/">Status</a> <a href="https://evil.example.org/trust">Trust</a> <a href="javascript:alert(1)">Trust</a></nav><p>Trusted by teams everywhere.</p>`) },
+  "https://www.acmecloud.com/": { status: 200, type: HTML, body: page("Acme Cloud", `<nav><a href="/pricing">Pricing</a> <a href="/security">Security</a> <a href="/legal/privacy">Privacy Policy</a> <a href="/privacy-first-analytics">Privacy-first analytics</a> <a href="https://status.acmecloud.com/">Status</a> <a href="https://evil.example.org/trust">Trust</a> <a href="javascript:alert(1)">Trust</a></nav><p>Trusted by teams everywhere.</p>`) },
   "https://acmecloud.com/.well-known/security.txt": { status: 200, type: "text/plain; charset=utf-8", body: `Contact: mailto:security@acmecloud.com\nExpires: ${future}\nPolicy: https://www.acmecloud.com/security\n` },
   "https://acmecloud.com/security.txt": { status: 404 },
   "https://www.acmecloud.com/security": { status: 200, type: HTML, body: page("Security at Acme", `<h1>Security</h1><p>Acme Cloud is SOC 2 Type II audited and certified to ISO/IEC 27001:2022. We are GDPR compliant.</p><a href="https://app.safebase.io/acme">Visit our Trust Center</a> <a href="/legal/subprocessors">Sub-processors</a> <a href="/legal/dpa.pdf">Data Processing Addendum</a> <a href="https://hackerone.com/acme">Bug bounty</a>`) },
   "https://www.acmecloud.com/legal/privacy": { status: 200, type: HTML, body: page("Privacy Policy | Acme", `<h1>Privacy Policy</h1><p>Last updated: March 4, 2026</p><p>We collect...</p>`) },
+  "https://www.acmecloud.com/privacy-first-analytics": { status: 200, type: HTML, body: page("Privacy-first analytics", "<p>Analytics without cookies.</p>") },
   "https://status.acmecloud.com/": { status: 200, type: HTML, body: page("Acme Status", "<p>All systems operational</p>") },
   "https://app.safebase.io/acme": { status: 200, type: HTML, body: page("Acme Trust Center", "<p>Request our SOC 2 report. PCI DSS Level 1.</p>") },
   "https://www.acmecloud.com/legal/subprocessors": { status: 200, type: HTML, body: page("Subprocessors", "<p>AWS, Google Cloud</p>") },
