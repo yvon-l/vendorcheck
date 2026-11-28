@@ -74,6 +74,13 @@ test("a site behind bot protection is reported as unreadable, after three reques
   assert.equal(asked.length, 3);
 });
 
+test("a site whose home page answers with an error is unreadable, not empty", async () => {
+  const asked = [];
+  const r = report(await scanVendor("internalname.com", { fetch: fakeFetch(asked) }));
+  assert.equal(r.label, "Couldn't read this site");
+  assert.equal(asked.length, 3);
+});
+
 test("a hostile site: script in titles and text stays text, private and http links aren't followed", async () => {
   const asked = [];
   const s = await scanVendor("evilvendor.com", { fetch: fakeFetch(asked) });

@@ -23,6 +23,9 @@ export const SITES = {
   // A site behind bot protection.
   "https://walled.com/": { status: 403, type: HTML, body: page("Just a moment...", "<p>Checking your browser</p>") },
 
+  // A name Cloudflare won't fetch (it points at a private address): every answer is a 530.
+  "https://internalname.com/": { status: 530, type: HTML, body: page("error code: 1016", "<p>Origin DNS error</p>") },
+
   // A hostile site.
   "https://evilvendor.com/": { status: 200, type: HTML, body: page("<script>window.__pwned=1</script>Evil", `<a href="/privacy">Privacy <img src=x onerror="window.__pwned=1"></a><a href="https://127.0.0.1/security">Security</a><a href="http://evilvendor.com/trust">Trust</a><p>SOC 2 <img src=x onerror="window.__pwned=1"> &lt;script&gt;window.__pwned=1&lt;/script&gt;</p>`) },
   "https://evilvendor.com/privacy": { status: 302, location: "https://169.254.169.254/latest/meta-data/" },

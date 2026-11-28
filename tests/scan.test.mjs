@@ -12,7 +12,7 @@ const call = async (domain, headers = {}, asked = []) => {
 };
 
 test("refuses private names, IP addresses and odd input before fetching anything", async () => {
-  for (const d of ["localhost", "127.0.0.1", "0x7f000001", "2130706433", "[::1]", "169.254.169.254", "metadata.google.internal", "intranet.local", "kubernetes.default.svc", "example.com:8080", "a@b.com", "exa mple.com", "example.com/x", ""]) {
+  for (const d of ["localhost", "127.0.0.1", "0x7f000001", "2130706433", "[::1]", "169.254.169.254", "metadata.google.internal", "intranet.local", "kubernetes.default.svc", "169.254.169.254.nip.io", "10-0-0-1.sslip.io", "app.lvh.me", "a.192.168.1.1.example.com", "example.com:8080", "a@b.com", "exa mple.com", "example.com/x", ""]) {
     const asked = [];
     const { status } = await call(d, {}, asked);
     assert.equal(status, 400, d);
