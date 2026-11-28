@@ -76,7 +76,7 @@ export function sameSite(url, site) {
 // Which categories a link belongs to, if any. Subdomains count too: status.example.com is a status page.
 // Marketing and news pages talk about security and privacy without being the
 // page a review needs: a blog post about a DPA isn't the DPA.
-const NOT_POLICY = /(^|\/)(blog|news|press|products?|solutions?|features?|pricing|plans|customers?|case-studies|resources|guides?|integrations?|webinars?|events?|careers|jobs|learn|academy|podcast|ebooks?|templates?|demo)(\/|$)/i;
+export const NOT_POLICY = /(^|\/)(blog|news|press|products?|solutions?|features?|pricing|plans|customers?|case-studies|resources|guides?|integrations?|webinars?|events?|careers|jobs|learn|academy|podcast|ebooks?|templates?|demo)(\/|$)/i;
 
 export function categoriesOf(link) {
   const out = new Set();
@@ -122,7 +122,7 @@ export const CERTS = [
 // Words that make a mention a claim about the vendor itself, and words that
 // mean it's a menu, a guide or something they sell.
 const CLAIM = /\b(certifi\w*|complian\w*|compli(es|ant)|audit\w*|attest\w*|accredit\w*|authori[sz]\w*|achiev\w*|validat\w*|assess\w*|report|registered|independent\w*|adheres?|we (hold|maintain|have|are))\b/i;
-const MARKETING = /\b(guide|learn more|how to|checklist|webinar|template|automate|automation|get started|demo|explore|ebook|course|frameworks? (we|you) support|all frameworks)\b/i;
+const MARKETING = /\b(guide|learn more|how to|checklist|webinar|template|automat\w*|software|platform|get started|demo|explore|ebook|course|frameworks? (we|you) support|all frameworks)\b/i;
 
 // Where each certification is mentioned, with a short piece of the sentence.
 export function certsIn(text) {
@@ -141,7 +141,8 @@ export function certsIn(text) {
       type = t;
     }
     const near = text.slice(Math.max(0, m.index - 90), Math.min(text.length, m.index + m[0].length + 90));
-    out.push({ id: c.id, name: c.name, type, snippet: snip, claim: CLAIM.test(near) && !MARKETING.test(near) });
+    const core = text.slice(Math.max(0, m.index - 30), Math.min(text.length, m.index + m[0].length + 30));
+    out.push({ id: c.id, name: c.name, type, snippet: snip, core, claim: CLAIM.test(near) && !MARKETING.test(near) });
   }
   return out;
 }
