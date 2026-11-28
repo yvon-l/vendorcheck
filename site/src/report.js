@@ -1,0 +1,107 @@
+// Turns what the scan read into a first-pass vendor review, in plain words.
+// It reports what the vendor publishes. It can't tell whether any of it is true.
+import { CATEGORIES, categoriesOf, certsIn, updatedIn } from "./classify.js";
+import { check as checkSecurityTxt } from "./securitytxt.js";
+
+const CHALLENGE = /just a moment|attention required|verify you are (a )?human|access denied|captcha|enable javascript and cookies/i;
+
+function blocked(page) {
+  if (!page) return true;
+  if (page.error) return true;
+  if ([401, 403, 429, 503].includes(page.status)) return true;
+  return page.status === 200 && CHALLENGE.test(`${page.title || ""} ${(page.text || "").slice(0, 400)}`);
+}
+
+// A guessed address that answers with the home page isn't that page.
+function isHomeAgain(page, home) {
+  if (!home || !home.title || !page.title) return false;
+  return page.via === "guess" && page.title === home.title && Math.abs((page.text || "").length - (home.text || "").length) < 200;
+}
+
+function confirms(page, cat) {
+  if (page.status !== 200 || page.error) return false;
+  if (page.via === "link") return true;
+  // A guessed address has to look like the right kind of page.
+  return categoriesOf({ href: page.url, text: page.title || "" }).includes(cat)
+    || new RegExp(CATEGORIES[cat].label.split(" ")[0], "i").test((page.text || "").slice(0, 3000));
+}
+
+export function report(scan) {
+  const pages = scan.pages || [];
+  const home = pages.find((p) => p.via === "home");
+  const readable = pages.filter((p) => p.status === 200 && typeof p.text === "string" && !isHomeAgain(p, home));
+  const homeBlocked = blocked(home);
+
+  // security.txt, checked by securitytxt's own rules.
+  const stPages = ["/.well-known/security.txt", "/security.txt"].map((path) => pages.find((p) => p.via === "securitytxt" && new URL(p.requested).pathname === path));
+  const st = checkSecurityTxt({
+    domain: scan.domain,
+    attempts: stPages.map((p) => (p ? { url: p.url, chain: p.chain || [], status: p.status, contentType: p.contentType, text: p.raw, error: p.error } : { error: "unreachable", chain: [] })),
+  });
+
+  // Each category: a page that was read, or at least a link to one.
+  const items = {};
+  for (const cat of Object.keys(CATEGORIES)) {
+    // A linked document (a DPA as a PDF, say) counts once it answered, even though it isn't read.
+    const read = [...readable.filter((p) => p.for === cat && confirms(p, cat)),
+      ...pages.filter((p) => p.for === cat && p.via === "link" && p.status === 200 && typeof p.text !== "string")];
+    const links = [];
+    for (const p of readable) for (const l of p.links || []) if (l.categories.includes(cat) && !links.some((x) => x.href === l.href)) links.push(l);
+    const evidence = read.length ? read.map((p) => ({ href: p.url, text: p.title || p.url })) : links.slice(0, 3).map((l) => ({ href: l.href, text: l.text || l.href }));
+    const platform = links.find((l) => l.platform)?.platform || null;
+    let status = read.length ? "found" : links.length ? "linked" : "missing";
+    items[cat] = { cat, ...CATEGORIES[cat], status, evidence, platform };
+  }
+  // A valid security.txt counts as a way to report security problems.
+  if (items.vdp.status !== "found" && st.file && st.verdict !== "missing") {
+    items.vdp.status = "found";
+    items.vdp.evidence = [{ href: st.file.url, text: "security.txt" }, ...items.vdp.evidence];
+  }
+  const privacyPage = readable.find((p) => p.for === "privacy" && confirms(p, "privacy"));
+  if (privacyPage) items.privacy.updated = updatedIn(privacyPage.text);
+
+  // Certifications and frameworks, wherever they're mentioned.
+  const certs = [];
+  for (const p of readable) {
+    for (const c of certsIn(p.text)) {
+      const had = certs.find((x) => x.id === c.id);
+      if (had) { if (!had.type && c.type) had.type = c.type; continue; }
+      certs.push({ ...c, where: p.url });
+    }
+  }
+
+  const core = ["trust", "privacy", "subprocessors", "dpa", "vdp"];
+  const score = core.filter((c) => items[c].status !== "missing").length;
+  let verdict, label, line;
+  if (homeBlocked && readable.length <= 1) {
+    verdict = "blocked"; label = "Couldn't read this site";
+    line = "The site didn't let an automated reader in, or didn't answer. That's common with bot protection. Check it by hand, or ask the vendor.";
+  } else if (score >= 5) {
+    verdict = "good"; label = "Plenty in public";
+    line = "The vendor publishes what a first review usually looks for. Next, ask for the reports themselves.";
+  } else if (score >= 3) {
+    verdict = "work"; label = "The basics in public";
+    line = "Some of what a review looks for is public. Ask the vendor for the rest.";
+  } else {
+    verdict = "risk"; label = "Not much in public";
+    line = "Little of what a review looks for is on the website. That doesn't mean it doesn't exist, but you'll need to ask for it.";
+  }
+
+  return { domain: scan.domain, verdict, label, line, items, certs, securitytxt: st, homeBlocked, readCount: readable.length, fetched: scan.fetched };
+}
+
+// Plain text for a ticket or a review doc.
+export function reportText(r) {
+  const word = { found: "Found", linked: "Linked, not read", missing: "Not found" };
+  const lines = [`vendorcheck: ${r.domain}`, `${r.label}. ${r.line}`, ""];
+  for (const it of Object.values(r.items)) {
+    lines.push(`${it.label}: ${word[it.status]}${it.platform ? ` (${it.platform})` : ""}${it.updated ? `, updated ${it.updated}` : ""}`);
+    for (const e of it.evidence) lines.push(`  ${e.href}`);
+  }
+  lines.push(`security.txt: ${r.securitytxt.label}`);
+  lines.push("");
+  lines.push(r.certs.length ? "Mentioned on the site (claims, not proof):" : "No certifications mentioned on the pages read.");
+  for (const c of r.certs) lines.push(`  ${c.name}${c.type ? ` ${c.type}` : ""}  ${c.where}`);
+  lines.push("", "This is what the vendor publishes, not proof. Ask for the reports or certificates themselves.");
+  return lines.join("\n");
+}

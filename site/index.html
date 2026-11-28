@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>vendorcheck · what does this vendor publish about security?</title>
+<meta name="description" content="A first look at a vendor's public security information: trust page, privacy policy, subprocessors, DPA, status page, security.txt and the certifications they mention. Free and open source.">
+<meta name="referrer" content="no-referrer">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<div class="wrap">
+  <header class="site-header">
+    <a class="brand" href="https://kimberly-wood.com/">~/kywood<span>_</span></a>
+    <nav class="nav" aria-label="Main">
+      <a href="https://kimberly-wood.com/tools/">Tools</a>
+      <a href="https://github.com/yvon-l/vendorcheck">Source</a>
+    </nav>
+  </header>
+
+  <main id="main">
+    <p class="prompt">$ vendorcheck</p>
+    <h1 class="display h-lg">What does this vendor publish?</h1>
+    <p class="lede">Before the security questionnaire goes out, see what a vendor already says in public. Type their domain and this reads their site for a trust page, privacy policy, subprocessor list, DPA, status page, security.txt and the certifications they mention.</p>
+
+    <form id="check" class="check-form" autocomplete="off" novalidate>
+      <label class="sr" for="domain">Vendor's domain</label>
+      <input id="domain" name="domain" type="text" inputmode="url" spellcheck="false" autocapitalize="off" placeholder="vendor.com" required>
+      <button class="btn btn-solid" type="submit">Check</button>
+    </form>
+
+    <p id="status" class="status" role="status" aria-live="polite"></p>
+    <div id="results"></div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="sees">
+      <h2>What this page sees</h2>
+      <p>To check a vendor, this site's small function on Cloudflare reads up to 16 public pages of their website, the way a person with a browser would, and sends what it found back to your browser. It doesn't store or log the domains you check. No cookies, no analytics.</p>
+    </div>
+    <p class="fine">Made by <a href="https://kimberly-wood.com/">K.Y. Wood</a> · <a href="https://github.com/yvon-l/vendorcheck">source on GitHub</a> · MIT license · Found a mistake? <a href="https://github.com/yvon-l/vendorcheck/issues">Open an issue</a>.</p>
+  </footer>
+</div>
+</body>
+</html>
