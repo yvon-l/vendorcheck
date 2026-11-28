@@ -36,6 +36,7 @@ test("classify: categories from link text, address, subdomain and hosted platfor
   assert.deepEqual(c("https://acme.com/x", "Trust Center"), ["trust"]);
   assert.deepEqual(c("https://acme.com/x", "Security"), ["trust"]);
   assert.deepEqual(c("https://acme.com/x", "Trusted by 5,000 teams"), []);
+  assert.deepEqual(c("https://www.vanta.com/collection/trust", "Trust"), [], "a content hub about trust isn't a trust page");
   assert.equal(siteOf("www.acme.co.uk"), "acme.co.uk");
   assert.equal(siteOf("app.eu.acme.com"), "acme.com");
   assert.ok(sameSite("https://status.acme.com/", "acme.com"));

@@ -78,7 +78,7 @@ export function sameSite(url, site) {
 // Which categories a link belongs to, if any. Subdomains count too: status.example.com is a status page.
 // Marketing and news pages talk about security and privacy without being the
 // page a review needs: a blog post about a DPA isn't the DPA.
-export const NOT_POLICY = /(^|\/)(blog|news|press|products?|solutions?|features?|pricing|plans|customers?|case-studies|resources|guides?|integrations?|webinars?|events?|careers|jobs|learn|academy|podcast|ebooks?|templates?|demo)(\/|$)/i;
+export const NOT_POLICY = /(^|\/)(blog|news|press|products?|solutions?|features?|pricing|plans|customers?|case-studies|resources|guides?|integrations?|webinars?|events?|careers|jobs|learn|academy|podcast|ebooks?|templates?|demo|collections?|topics?|tags?|categor(y|ies))(\/|$)/i;
 
 export function categoriesOf(link) {
   const out = new Set();
