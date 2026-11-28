@@ -14,12 +14,12 @@ export const CATEGORIES = {
 // Link text or address patterns for each category. Text matches are checked
 // first; addresses catch icon links with no text.
 const RULES = {
-  trust: { text: /\b(trust( center| centre| portal)?|security( center| centre| overview| practices| & compliance| and compliance)?|compliance)\b/i, path: /(^|\/)(trust|trust-center|trustcenter|security|compliance)(\/|$|\.html?$)/i },
+  trust: { text: /\b(trust( center| centre| portal)?|security( center| centre| overview| practices| & compliance| and compliance)?)\b/i, path: /(^|\/)(trust|trust-center|trustcenter|security)(\/?$|\.html?$)/i },
   privacy: { text: /\bprivacy( policy| notice| statement)?\b/i, path: /(^|\/)(privacy|privacy-policy|privacy-notice|privacy-statement)(\/|$|\.html?$)/i },
   subprocessors: { text: /\bsub-?processors?\b/i, path: /sub-?processors?/i },
   dpa: { text: /\b(dpa|data processing (agreement|addendum|terms))\b/i, path: /(^|\/)(dpa|data-processing(-agreement|-addendum)?)(\/|$|\.html?$|\.pdf$)/i },
   status: { text: /\b(system |service )?status\b/i, path: /^\/status(\/|$)/i },
-  vdp: { text: /\b(responsible|vulnerability|coordinated) disclosure|bug bounty|report a (security )?(vulnerability|issue)\b/i, path: /(disclosure|bug-?bounty|vulnerability)/i },
+  vdp: { text: /\b(responsible|vulnerability|coordinated) disclosure|bug bounty|report a (security )?(vulnerability|issue)\b/i, path: /(vulnerability-disclosure|responsible-disclosure|coordinated-disclosure|bug-?bounty|report-a-vulnerability|\/vdp\b)/i },
 };
 
 // Hosted trust centers and status pages a vendor may link to. A link there
@@ -74,12 +74,17 @@ export function sameSite(url, site) {
 }
 
 // Which categories a link belongs to, if any. Subdomains count too: status.example.com is a status page.
+// Marketing and news pages talk about security and privacy without being the
+// page a review needs: a blog post about a DPA isn't the DPA.
+const NOT_POLICY = /(^|\/)(blog|news|press|products?|solutions?|features?|pricing|plans|customers?|case-studies|resources|guides?|integrations?|webinars?|events?|careers|jobs|learn|academy|podcast|ebooks?|templates?|demo)(\/|$)/i;
+
 export function categoriesOf(link) {
   const out = new Set();
   let u;
   try { u = new URL(link.href); } catch { return []; }
   const p = platformFor(link.href);
   if (p) out.add(p.category);
+  else if (NOT_POLICY.test(u.pathname)) return [];
   const label = link.text || "";
   for (const [cat, r] of Object.entries(RULES)) {
     if (r.text.test(label) || r.path.test(u.pathname)) out.add(cat);
@@ -106,12 +111,18 @@ export const CERTS = [
   { id: "pci", name: "PCI DSS", re: /\bPCI[\s-]?DSS\b/i },
   { id: "hipaa", name: "HIPAA", re: /\bHIPAA\b/ },
   { id: "fedramp", name: "FedRAMP", re: /\bFedRAMP\b/i },
+  { id: "hitrust", name: "HITRUST", re: /\bHITRUST\b/ },
   { id: "csastar", name: "CSA STAR", re: /\bCSA\s+STAR\b/i },
   { id: "cyberessentials", name: "Cyber Essentials", re: /\bCyber Essentials( Plus)?\b/i },
   { id: "tisax", name: "TISAX", re: /\bTISAX\b/ },
   { id: "c5", name: "BSI C5", re: /\bBSI\s?C5\b|\bC5 (attestation|report|certificate)\b/i },
   { id: "gdpr", name: "GDPR", re: /\bGDPR\b/ },
 ];
+
+// Words that make a mention a claim about the vendor itself, and words that
+// mean it's a menu, a guide or something they sell.
+const CLAIM = /\b(certifi\w*|complian\w*|compli(es|ant)|audit\w*|attest\w*|accredit\w*|authori[sz]\w*|achiev\w*|validat\w*|assess\w*|report|registered|independent\w*|adheres?|we (hold|maintain|have|are))\b/i;
+const MARKETING = /\b(guide|learn more|how to|checklist|webinar|template|automate|automation|get started|demo|explore|ebook|course|frameworks? (we|you) support|all frameworks)\b/i;
 
 // Where each certification is mentioned, with a short piece of the sentence.
 export function certsIn(text) {
@@ -129,7 +140,8 @@ export function certsIn(text) {
       const t = /type\s*(ii|2)\b/i.test(text) ? "Type II" : /type\s*(i|1)\b/i.test(text) ? "Type I" : null;
       type = t;
     }
-    out.push({ id: c.id, name: c.name, type, snippet: snip });
+    const near = text.slice(Math.max(0, m.index - 90), Math.min(text.length, m.index + m[0].length + 90));
+    out.push({ id: c.id, name: c.name, type, snippet: snip, claim: CLAIM.test(near) && !MARKETING.test(near) });
   }
   return out;
 }

@@ -1,6 +1,8 @@
 // Turns what the scan read into a first-pass vendor review, in plain words.
 // It reports what the vendor publishes. It can't tell whether any of it is true.
-import { CATEGORIES, categoriesOf, certsIn, updatedIn } from "./classify.js";
+import { CATEGORIES, categoriesOf, certsIn, updatedIn, sameSite } from "./classify.js";
+
+const sameSiteAny = (href, sites) => sites.some((s) => sameSite(href, s));
 import { check as checkSecurityTxt } from "./securitytxt.js";
 
 const CHALLENGE = /just a moment|attention required|verify you are (a )?human|access denied|captcha|enable javascript and cookies/i;
@@ -48,12 +50,14 @@ export function report(scan) {
     const links = [];
     for (const p of readable) for (const l of p.links || []) if (l.categories.includes(cat) && !links.some((x) => x.href === l.href)) links.push(l);
     const evidence = read.length ? read.map((p) => ({ href: p.url, text: p.title || p.url })) : links.slice(0, 3).map((l) => ({ href: l.href, text: l.text || l.href }));
-    const platform = links.find((l) => l.platform)?.platform || null;
+    // "Hosted on Vanta" means nothing on Vanta's own site.
+    const platform = links.find((l) => l.platform && !sameSiteAny(l.href, scan.sites || [scan.domain]))?.platform || null;
     let status = read.length ? "found" : links.length ? "linked" : "missing";
     items[cat] = { cat, ...CATEGORIES[cat], status, evidence, platform };
   }
   // A valid security.txt counts as a way to report security problems.
-  if (items.vdp.status !== "found" && st.file && st.verdict !== "missing") {
+  // A security.txt counts only if it's valid and in date.
+  if (items.vdp.status !== "found" && st.file && (st.verdict === "good" || st.verdict === "work")) {
     items.vdp.status = "found";
     items.vdp.evidence = [{ href: st.file.url, text: "security.txt" }, ...items.vdp.evidence];
   }
@@ -63,7 +67,12 @@ export function report(scan) {
   // Certifications and frameworks, wherever they're mentioned.
   const certs = [];
   for (const p of readable) {
+    // On a trust, security or privacy page a bare list of badges is a claim.
+    // Anywhere else (the home page, say) the sentence has to say so, so a
+    // product menu or a guide doesn't count.
+    const policyPage = p.for === "trust" || p.for === "privacy" || p.for === "subprocessors";
     for (const c of certsIn(p.text)) {
+      if (!policyPage && !c.claim) continue;
       const had = certs.find((x) => x.id === c.id);
       if (had) { if (!had.type && c.type) had.type = c.type; continue; }
       certs.push({ ...c, where: p.url });
